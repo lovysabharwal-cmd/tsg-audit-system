@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { api, auth, logout } from "./lib/api";
 import { useTheme } from "./components/system";
+import logo from "./assets/tsg-logo.png";
 import LoginPage from "./pages/Login";
 import DashboardPage from "./pages/Dashboard";
 import AuditsPage from "./pages/Audits";
@@ -61,7 +62,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className={`shell${collapsed ? " collapsed" : ""}${mobileOpen ? " mobile-open" : ""}`}>
       {mobileOpen && <div className="scrim" onClick={() => setMobileOpen(false)} />}
       <aside className="sidebar" aria-label="Main navigation">
-        <div className="brand"><div className="brand-mark">TSG</div><div className="brand-text"><b>Audit Intelligence</b><small>Total Solutions Group</small></div></div>
+        <div className="brand"><img className="brand-mark" src={logo} alt="TSG logo" /><div className="brand-text"><b>Audit Intelligence</b><small>Total Solutions Group</small></div></div>
         <nav className="nav">
           {NAV.filter((n) => !n.perm || auth.can(n.perm)).map((n) => (
             <div key={n.to}>

@@ -59,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(children: [
-              const TsgLogo(size: 64),
+              const TsgLogo(size: 96),
               const SizedBox(height: 18),
               const GradientText('TSG Auditor', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -.5)),
               const SizedBox(height: 4),

@@ -112,10 +112,11 @@ class TsgLogo extends StatelessWidget {
   const TsgLogo({super.key, this.size = 56});
   @override
   Widget build(BuildContext context) => Container(
-        width: size, height: size, alignment: Alignment.center,
-        decoration: BoxDecoration(gradient: TsgColors.gradient, borderRadius: BorderRadius.circular(size * .28),
-            boxShadow: [BoxShadow(color: TsgColors.cyan.withValues(alpha: .4), blurRadius: 24, spreadRadius: -4)]),
-        child: Text('TSG', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * .32, letterSpacing: .5)));
+        width: size, height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: const Color(0xFFE6BE14).withValues(alpha: .22), blurRadius: size * .5, spreadRadius: -size * .1)]),
+        child: Image.asset('assets/branding/tsg-logo.png', width: size, height: size, fit: BoxFit.contain,
+            semanticLabel: 'TSG logo', filterQuality: FilterQuality.medium));
 }
 
 /// The seven stages of an audit, shown at the top of every execution screen.

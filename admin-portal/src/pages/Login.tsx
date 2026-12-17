@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, login } from "../lib/api";
+import logo from "../assets/tsg-logo.png";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "forgot" | "reset">("login");
@@ -29,7 +30,7 @@ export default function LoginPage() {
     <div className="login-wrap">
       <div className="login-hero">
         <div className="grid-lines" />
-        <div className="brand" style={{ padding: 0 }}><div className="brand-mark">TSG</div><div className="brand-text"><b>Audit Intelligence</b><small>Total Solutions Group</small></div></div>
+        <div className="brand" style={{ padding: 0 }}><img className="brand-mark" src={logo} alt="TSG logo" /><div className="brand-text"><b>Audit Intelligence</b><small>Total Solutions Group</small></div></div>
         <div>
           <h1>Smart audit<br /><span className="gradient-text">management, reimagined.</span></h1>
           <p style={{ color: "var(--text-2)", maxWidth: 440, fontSize: 16 }}>Assign audits, monitor field work live, review evidence and AI findings, and deliver client-ready reports.</p>
