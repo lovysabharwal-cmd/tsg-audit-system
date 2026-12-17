@@ -30,6 +30,21 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _editServer() async {
+    final c = TextEditingController(text: ApiClient.instance.server);
+    final v = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Server address'),
+      content: TextField(controller: c, keyboardType: TextInputType.url, decoration: const InputDecoration(hintText: 'https://api.example.com')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Reset to default')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Save')),
+      ],
+    ));
+    if (v == null) return;
+    await ApiClient.instance.setServer(v);
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -58,6 +73,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 18),
                 FilledButton(onPressed: _busy ? null : _login, child: _busy ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Log in')),
                 TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordScreen())), child: const Text('Forgot password?')),
+                TextButton.icon(icon: const Icon(Icons.dns_outlined, size: 18), label: Text('Server: ${ApiClient.instance.server}', overflow: TextOverflow.ellipsis),
+                    style: TextButton.styleFrom(foregroundColor: TsgColors.muted), onPressed: _editServer),
               ]))),
             ]),
           ),

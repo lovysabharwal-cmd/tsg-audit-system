@@ -25,7 +25,7 @@ class ProfileScreen extends StatelessWidget {
         Card(child: ListTile(leading: const Icon(Icons.notifications_outlined), title: const Text('Notifications'), trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())))),
         const SizedBox(height: 12),
-        Card(child: ListTile(leading: const Icon(Icons.info_outline), title: const Text('App version'), subtitle: Text('${AppConfig.appVersion} · ${AppConfig.apiBaseUrl}'))),
+        Card(child: ListTile(leading: const Icon(Icons.info_outline), title: const Text('App version'), subtitle: Text('${AppConfig.appVersion} · ${s.api.server}'))),
         const SizedBox(height: 24),
         OutlinedButton.icon(icon: const Icon(Icons.logout), label: const Text('Log out'), onPressed: () async {
           final pending = await s.db.auditsWithPendingWork();

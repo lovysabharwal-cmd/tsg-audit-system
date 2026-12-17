@@ -31,12 +31,26 @@ class ApiClient {
   Future<bool>? _refreshing;
   void Function()? onSessionExpired;
 
-  String get base => '${AppConfig.apiBaseUrl}/api/v1';
+  String? _serverOverride;
+  /// Server address: build-time default, or one set on the login screen (e.g. for a pilot server).
+  String get server => _serverOverride ?? AppConfig.apiBaseUrl;
+  String get base => '$server/api/v1';
+
+  Future<void> setServer(String? url) async {
+    final u = url?.trim().replaceAll(RegExp(r'/+$'), '');
+    _serverOverride = (u == null || u.isEmpty) ? null : u;
+    if (_serverOverride == null) {
+      await _store.delete(key: 'server');
+    } else {
+      await _store.write(key: 'server', value: _serverOverride);
+    }
+  }
   bool get hasSession => _refresh != null;
 
   Future<void> loadTokens() async {
     _access = await _store.read(key: 'access');
     _refresh = await _store.read(key: 'refresh');
+    _serverOverride = await _store.read(key: 'server');
   }
 
   Future<void> saveTokens(String access, String refresh) async {
@@ -49,7 +63,8 @@ class ApiClient {
   Future<void> clearTokens() async {
     _access = null;
     _refresh = null;
-    await _store.deleteAll();
+    await _store.delete(key: 'access');
+    await _store.delete(key: 'refresh');
   }
 
   String? get refreshToken => _refresh;
