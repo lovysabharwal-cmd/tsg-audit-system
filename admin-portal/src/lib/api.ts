@@ -86,3 +86,14 @@ export async function logout() {
   if (s) await request("/auth/logout", { method: "POST", json: { refresh_token: s.refresh_token } }).catch(() => {});
   auth.set(null);
 }
+
+/** Download a file from an authenticated endpoint. */
+export async function download(path: string, params: Record<string, unknown>, fallbackName: string) {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "" && v !== null).map(([k, v]) => [k, String(v)])).toString();
+  const blob = await request<Blob>(path + (q ? "?" + q : ""));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fallbackName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}

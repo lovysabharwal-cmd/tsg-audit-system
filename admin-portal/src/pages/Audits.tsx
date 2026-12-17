@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { api, auth } from "../lib/api";
+import { api, auth, download } from "../lib/api";
 import { fmtDate, fmtDateTime, pct, STATUS_LABEL } from "../lib/format";
 import { ErrorBox, Modal, Pager, ResultBadge, StatusBadge } from "../components/ui";
 
@@ -24,7 +24,9 @@ export default function AuditsPage({ mode = "all" }: { mode?: keyof typeof MODES
   return (
     <>
       <div className="topbar"><div><h1>{m.title}</h1><div className="muted">{m.sub}</div></div>
-        {auth.can("audits.assign") && mode === "all" && <button className="btn primary" onClick={() => setParams({ new: "1" })}>New assignment</button>}</div>
+        <div className="row">
+          {auth.can("data.export") && <button className="btn" onClick={() => download("/audits".replace("/audits", "/exports/audits"), { client_id: f.client_id, status: f.status, date_from: f.date_from, date_to: f.date_to }, `tsg-audits-${new Date().toISOString().slice(0, 10)}.xlsx`).catch((e) => alert(e.message))}>Export to Excel</button>}
+          {auth.can("audits.assign") && mode === "all" && <button className="btn primary" onClick={() => setParams({ new: "1" })}>New assignment</button>}</div></div>
       <div className="filters">
         <input placeholder="Search audit ID or store" value={f.q} onChange={(e) => set("q", e.target.value)} />
         {mode === "all" && <select value={f.status} onChange={(e) => set("status", e.target.value)}>

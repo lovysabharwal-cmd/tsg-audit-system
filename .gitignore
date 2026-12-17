@@ -1,9 +1,9 @@
-.venv/
+.venv
 __pycache__/
 *.pyc
 .env
 backend/storage/
-node_modules/
+node_modules
 dist/
 .dart_tool/
 build/

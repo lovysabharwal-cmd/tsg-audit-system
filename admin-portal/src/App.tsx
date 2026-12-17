@@ -11,6 +11,9 @@ import ClientsPage from "./pages/Clients";
 import LocationsPage from "./pages/Locations";
 import UsersPage from "./pages/Users";
 import ActivityPage from "./pages/Activity";
+import TemplateBuilder from "./pages/TemplateBuilder";
+import EvidencePage from "./pages/Evidence";
+import RolesPage from "./pages/Roles";
 
 const NAV: { to: string; label: string; perm: string; group?: string }[] = [
   { to: "/", label: "Dashboard", perm: "audits.view_all", group: "Overview" },
@@ -18,10 +21,12 @@ const NAV: { to: string; label: string; perm: string; group?: string }[] = [
   { to: "/audits", label: "Audits", perm: "audits.view_all", group: "Audits" },
   { to: "/review", label: "Review queue", perm: "audits.review" },
   { to: "/reports", label: "Approved reports", perm: "reports.view" },
+  { to: "/evidence", label: "Evidence library", perm: "reports.view" },
   { to: "/templates", label: "Audit templates", perm: "templates.view", group: "Setup" },
   { to: "/clients", label: "Clients & brands", perm: "clients.view" },
   { to: "/locations", label: "Stores & dealers", perm: "clients.view" },
   { to: "/users", label: "Users & auditors", perm: "users.view" },
+  { to: "/roles", label: "Roles & permissions", perm: "users.view" },
   { to: "/activity", label: "Activity log", perm: "activity.view", group: "System" },
 ];
 
@@ -74,11 +79,15 @@ export default function App() {
         <Route path="/reports" element={<AuditsPage key="reports" mode="reports" />} />
         <Route path="/audits/:id" element={<AuditDetailPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
+        <Route path="/templates/new" element={<TemplateBuilder key="new" />} />
         <Route path="/templates/:id" element={<TemplateView />} />
+        <Route path="/templates/:id/edit" element={<TemplateBuilder />} />
         <Route path="/clients" element={<ClientsPage />} />
         <Route path="/locations" element={<LocationsPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/activity" element={<ActivityPage />} />
+        <Route path="/evidence" element={<EvidencePage />} />
+        <Route path="/roles" element={<RolesPage />} />
         <Route path="*" element={<div className="empty">Page not found</div>} />
       </Routes>
     </Shell>

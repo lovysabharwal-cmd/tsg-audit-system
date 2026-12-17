@@ -14,7 +14,8 @@ export default function TemplatesPage() {
   const cname = Object.fromEntries((clients.data || []).map((c: any) => [c.id, c.name]));
   return (
     <>
-      <div className="topbar"><div><h1>Audit templates</h1><div className="muted">Questionnaires, scoring rules and evidence requirements. Published versions are locked; edits create a new version.</div></div></div>
+      <div className="topbar"><div><h1>Audit templates</h1><div className="muted">Questionnaires, scoring rules and evidence requirements. Published versions are locked; edits create a new version.</div></div>
+        {auth.can("templates.manage") && <Link className="btn primary" to="/templates/new">New template</Link>}</div>
       <ErrorBox error={q.error} />
       <div className="card table-card"><table>
         <thead><tr><th>Template</th><th>Type</th><th>Client</th><th>Version</th><th className="right">Questions</th><th>Status</th><th>Updated</th></tr></thead>
@@ -22,7 +23,6 @@ export default function TemplatesPage() {
           <td className="small">{t.client_id ? cname[t.client_id] : "All clients"}</td><td>v{t.version}</td><td className="right">{t.question_count}</td>
           <td><span className={`badge ${t.status === "published" ? "b-good" : t.status === "draft" ? "b-warn" : "b-neutral"}`}>{t.status}</span></td><td className="small">{fmtDate(t.updated_at)}</td></tr>)}</tbody>
       </table></div>
-      <p className="small muted">The drag-and-drop template builder screen is part of Phase 4. Templates can already be created and edited through the API.</p>
     </>
   );
 }
@@ -42,9 +42,12 @@ export function TemplateView() {
   };
   return (
     <>
-      <div className="topbar"><div><div className="small"><Link to="/templates">Templates</Link> / {t.code}</div><h1>{t.name} <span className="muted">v{t.version}</span></h1><div className="muted">{t.description}</div></div>
+      <div className="topbar"><div><div className="small"><Link to="/templates">Templates</Link> / {t.code}</div><h1>{t.name} <span className="muted">v{t.version}</span> <span className={`badge ${t.status === "published" ? "b-good" : t.status === "draft" ? "b-warn" : "b-neutral"}`}>{t.status}</span></h1><div className="muted">{t.description}</div></div>
         {auth.can("templates.manage") && <div className="row">
+          {t.status === "draft" && <Link className="btn" to={`/templates/${id}/edit`}>Edit</Link>}
           {t.status === "draft" && <button className="btn primary" onClick={() => act("publish")}>Publish</button>}
+          <button className="btn" onClick={async () => { const code = prompt("Code for the copy (e.g. RETAIL-STD-ZOOM)"); if (!code) return;
+            try { const r = await api.post(`/templates/${id}/duplicate?new_code=${encodeURIComponent(code)}`); nav(`/templates/${r.id}/edit`); } catch (e) { setErr(e); } }}>Duplicate</button>
           {t.status !== "draft" && <button className="btn" onClick={() => act("new-version")}>Create new version</button>}</div>}</div>
       <ErrorBox error={err} />
       <div className="card mb"><dl className="kv">
