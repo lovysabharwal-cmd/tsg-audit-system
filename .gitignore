@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+backend/storage/
+node_modules/
+dist/
+.dart_tool/
+build/
+*.apk
+!docs/**/*.apk
+.pytest_cache/
