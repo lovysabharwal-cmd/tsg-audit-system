@@ -16,8 +16,8 @@ export function ResultBadge({ result }: { result?: string | null }) {
   return <span className={`badge ${result === "pass" ? "b-good" : "b-bad"}`}>{result === "pass" ? "Pass" : "Fail"}</span>;
 }
 
-export function Stat({ label, value, alert }: { label: string; value: ReactNode; alert?: boolean }) {
-  return <div className={`card stat${alert ? " alert" : ""}`}><div className="label">{label}</div><div className="value">{value}</div></div>;
+export function Stat({ label, value, alert, icon, sub, ai }: { label: string; value: ReactNode; alert?: boolean; icon?: ReactNode; sub?: ReactNode; ai?: boolean }) {
+  return <div className={`card metric interactive${alert ? " alert" : ""}${ai ? " ai" : ""}`}><div className="label">{icon && <span className="ico">{icon}</span>}{label}</div><div className="value">{value}</div>{sub && <div className="sub">{sub}</div>}</div>;
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -31,7 +31,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <div className="modal" role="dialog" aria-label={title}>
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
           <h2 style={{ margin: 0 }}>{title}</h2>
-          <button className="btn sm" onClick={onClose} aria-label="Close">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {children}
       </div>

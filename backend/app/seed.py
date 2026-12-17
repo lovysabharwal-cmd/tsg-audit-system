@@ -248,6 +248,9 @@ def main():
         sys.exit("Refusing to load demo data outside development (pass --force to override).")
     with SessionLocal() as db:
         seed_roles(db)
+        if demo and "--if-empty" in sys.argv and db.scalar(select(Client.id).limit(1)):
+            print("Demo data already present, skipping")
+            demo = False
         if demo:
             seed_demo(db)
         db.commit()

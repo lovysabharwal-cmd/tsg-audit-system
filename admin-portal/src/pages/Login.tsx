@@ -28,15 +28,16 @@ export default function LoginPage() {
   return (
     <div className="login-wrap">
       <div className="login-hero">
-        <div className="logo" style={{ padding: 0 }}><span className="mark">TSG</span><div>Total Solutions Group</div></div>
+        <div className="grid-lines" />
+        <div className="brand" style={{ padding: 0 }}><div className="brand-mark">TSG</div><div className="brand-text"><b>Audit Intelligence</b><small>Total Solutions Group</small></div></div>
         <div>
-          <h1 style={{ fontSize: 34, lineHeight: 1.2 }}>Smart Audit<br />Management System</h1>
-          <p style={{ color: "#c9d5ee", maxWidth: 420 }}>Assign audits, monitor field work live, review evidence and AI findings, and deliver client-ready reports.</p>
+          <h1>Smart audit<br /><span className="gradient-text">management, reimagined.</span></h1>
+          <p style={{ color: "var(--text-2)", maxWidth: 440, fontSize: 16 }}>Assign audits, monitor field work live, review evidence and AI findings, and deliver client-ready reports.</p>
         </div>
-        <div className="small" style={{ color: "#9fb2d9" }}>© {new Date().getFullYear()} Total Solutions Group</div>
+        <div className="small muted">© {new Date().getFullYear()} Total Solutions Group</div>
       </div>
       <div className="login-form">
-        <form className="card" onSubmit={submit}>
+        <form className="card glass" onSubmit={submit} style={{ animation: "page-in .5s var(--ease)" }}>
           <h2>{mode === "login" ? "Sign in to the admin portal" : mode === "forgot" ? "Reset your password" : "Choose a new password"}</h2>
           {err && <div className="error">{err}</div>}
           {msg && <div className="success">{msg}</div>}

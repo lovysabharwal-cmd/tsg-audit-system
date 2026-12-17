@@ -1,0 +1,40 @@
+# Phone test server: database + API + admin portal behind one free HTTPS link (Cloudflare quick tunnel).
+# Start with ./start.sh (macOS/Linux) or .\start.ps1 (Windows). The HTTPS link is printed at the end.
+name: tsg-phone-test
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tsg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run start script}
+      POSTGRES_DB: tsg_audit
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tsg"], interval: 3s, retries: 20 }
+    restart: unless-stopped
+  api:
+    build: ../../backend
+    environment:
+      APP_ENV: staging
+      SECRET_KEY: ${SECRET_KEY:?run start script}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?run start script}
+      DATABASE_URL: postgresql+psycopg://tsg:${POSTGRES_PASSWORD}@db:5432/tsg_audit
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_DIR: /data/storage
+      CORS_ORIGINS: http://localhost:8080
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed --demo --force --if-empty && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*' --workers 2"]
+    volumes: [media:/data/storage]
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+  web:
+    build: ../../admin-portal
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [api]
+    restart: unless-stopped
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://web:80
+    depends_on: [web]
+    restart: unless-stopped
+volumes:
+  pgdata:
+  media:

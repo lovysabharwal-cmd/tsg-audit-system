@@ -127,3 +127,23 @@ class Counter(Base):
     __tablename__ = "counters"
     name: Mapped[str] = mapped_column(String(50), primary_key=True)
     value: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CorrectiveAction(UUIDPk, Timestamps, Base):
+    """A follow-up task raised from an audit (from a failed question, a finding, or manually)."""
+
+    __tablename__ = "corrective_actions"
+    audit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("audits.id", ondelete="CASCADE"), index=True)
+    finding_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("findings.id", ondelete="SET NULL"))
+    question_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("template_questions.id"))
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text)
+    priority: Mapped[str] = mapped_column(String(10), default="medium")  # low|medium|high|critical
+    status: Mapped[str] = mapped_column(String(15), default="open", index=True)  # open|in_progress|done|verified|cancelled
+    owner_name: Mapped[str | None] = mapped_column(String(150))  # store-side owner (e.g. store manager)
+    owner_contact: Mapped[str | None] = mapped_column(String(150))
+    due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolution_note: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(15), default="manual")  # manual | failed_question | finding | ai
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

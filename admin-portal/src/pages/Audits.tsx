@@ -1,12 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, auth, download } from "../lib/api";
 import { fmtDate, fmtDateTime, pct, STATUS_LABEL } from "../lib/format";
 import { ErrorBox, Modal, Pager, ResultBadge, StatusBadge } from "../components/ui";
+import { PageHead, useToast } from "../components/system";
+import { Download, Plus } from "lucide-react";
 
 const MODES = {
-  all: { title: "Audits", sub: "Every assignment and its progress", status: "" },
+  assignments: { title: "Audit assignments", sub: "Assigned and returned audits waiting for field work", status: "assigned,returned" },
+  all: { title: "Audit management", sub: "Every assignment and its progress", status: "" },
   review: { title: "Review queue", sub: "Submitted audits waiting for review and approval", status: "submitted,under_review" },
   reports: { title: "Approved reports", sub: "Approved audits and their reports", status: "approved" },
 };
@@ -14,19 +17,22 @@ const MODES = {
 export default function AuditsPage({ mode = "all" }: { mode?: keyof typeof MODES }) {
   const m = MODES[mode];
   const [params, setParams] = useSearchParams();
-  const [f, setF] = useState({ status: m.status, client_id: "", q: "", overdue: false, date_from: "", date_to: "" });
+  const toast = useToast();
+  const [f, setF] = useState({ status: m.status, client_id: "", q: params.get("q") ?? "", overdue: params.get("overdue") === "1", date_from: "", date_to: "" });
   const [page, setPage] = useState(1);
+  const urlQ = params.get("q");
+  useEffect(() => { if (urlQ !== null) { setF((x) => ({ ...x, q: urlQ })); setPage(1); } }, [urlQ]);
   const nav = useNavigate();
   const clients = useQuery({ queryKey: ["clients"], queryFn: () => api.get("/clients") });
-  const q = useQuery({ queryKey: ["audits", f, page], queryFn: () => api.get("/audits", { ...f, overdue: f.overdue || undefined, page, page_size: 25 }) });
+  const q = useQuery({ queryKey: ["audits", mode, f, page], queryFn: () => api.get("/audits", { ...f, overdue: f.overdue || undefined, page, page_size: 25 }) });
   const set = (k: string, v: unknown) => { setF({ ...f, [k]: v }); setPage(1); };
 
   return (
     <>
-      <div className="topbar"><div><h1>{m.title}</h1><div className="muted">{m.sub}</div></div>
-        <div className="row">
-          {auth.can("data.export") && <button className="btn" onClick={() => download("/audits".replace("/audits", "/exports/audits"), { client_id: f.client_id, status: f.status, date_from: f.date_from, date_to: f.date_to }, `tsg-audits-${new Date().toISOString().slice(0, 10)}.xlsx`).catch((e) => alert(e.message))}>Export to Excel</button>}
-          {auth.can("audits.assign") && mode === "all" && <button className="btn primary" onClick={() => setParams({ new: "1" })}>New assignment</button>}</div></div>
+      <PageHead title={m.title} sub={m.sub}>
+          {auth.can("data.export") && <button className="btn" onClick={() => download("/audits".replace("/audits", "/exports/audits"), { client_id: f.client_id, status: f.status, date_from: f.date_from, date_to: f.date_to }, `tsg-audits-${new Date().toISOString().slice(0, 10)}.xlsx`).then(() => toast("success", "Excel export downloaded")).catch((e) => toast("error", e.message))}><Download size={16} />Export to Excel</button>}
+          {auth.can("audits.assign") && (mode === "all" || mode === "assignments") && <button className="btn primary" onClick={() => setParams({ new: "1" })}><Plus size={16} />New assignment</button>}
+      </PageHead>
       <div className="filters">
         <input placeholder="Search audit ID or store" value={f.q} onChange={(e) => set("q", e.target.value)} />
         {mode === "all" && <select value={f.status} onChange={(e) => set("status", e.target.value)}>
@@ -66,6 +72,7 @@ export default function AuditsPage({ mode = "all" }: { mode?: keyof typeof MODES
 
 function AssignModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const [clientId, setClientId] = useState("");
   const [form, setForm] = useState({ location_id: "", template_id: "", auditor_ids: [] as string[], scheduled_date: new Date().toISOString().slice(0, 10), due: "", instructions: "", priority: "normal" });
   const [err, setErr] = useState<unknown>(null);
@@ -78,9 +85,10 @@ function AssignModal({ onClose }: { onClose: () => void }) {
     e.preventDefault(); setErr(null);
     try {
       const due = form.due || `${form.scheduled_date}T18:00`;
-      await api.post("/audits", { location_id: form.location_id, template_id: form.template_id, auditor_ids: form.auditor_ids,
+      const created: any = await api.post("/audits", { location_id: form.location_id, template_id: form.template_id, auditor_ids: form.auditor_ids,
         scheduled_date: form.scheduled_date, due_at: new Date(due).toISOString(), instructions: form.instructions || null, priority: form.priority });
       qc.invalidateQueries({ queryKey: ["audits"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
+      toast("success", `Audit ${created?.audit_code ?? ""} assigned`);
       onClose();
     } catch (x) { setErr(x); }
   }
