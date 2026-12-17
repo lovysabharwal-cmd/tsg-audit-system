@@ -103,7 +103,7 @@ code { font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 12px; 
 .grid { display: grid; gap: 16px; } .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
 .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); } .g-2-1 { grid-template-columns: minmax(0,2fr) minmax(0,1fr); } .mb { margin-bottom: 16px; }
 @media (max-width: 1200px) { .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); } .g-2-1 { grid-template-columns: 1fr; } }
-@media (max-width: 760px) { .g3, .g2, .g4 { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .g3, .g2 { grid-template-columns: 1fr; } .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; } .metric .value { font-size: 24px; } }
 
 /* metric cards */
 .metric { position: relative; overflow: hidden; }

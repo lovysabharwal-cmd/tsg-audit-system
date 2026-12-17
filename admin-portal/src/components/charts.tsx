@@ -38,7 +38,7 @@ export function ScoreTrend({ data }: { data: any[] }) {
         <XAxis dataKey="week" tickFormatter={wk} tick={axis} axisLine={false} tickLine={false} />
         <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={axis} axisLine={false} tickLine={false} />
         <Tooltip content={<Tip fmt={(l: string) => `Week of ${wk(l)}`} />} />
-        <Area name="Average score" unit="%" type="monotone" dataKey="avg_score_pct" stroke="var(--series-1)" strokeWidth={2} fill="url(#sg)" connectNulls
+        <Area name="Average score" unit="%" type="monotone" dataKey="avg_score_pct" animationDuration={700} stroke="var(--series-1)" strokeWidth={2} fill="url(#sg)" connectNulls
           dot={{ r: 4, fill: "var(--series-1)", stroke: "var(--surface-solid)", strokeWidth: 2 }} activeDot={{ r: 6 }} />
       </AreaChart>
     </ResponsiveContainer>

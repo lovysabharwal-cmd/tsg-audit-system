@@ -29,6 +29,8 @@ class _VoiceRecorderSheetState extends State<VoiceRecorderSheet> {
   Timer? _timer;
   bool _playing = false, _saving = false;
   String _lang = 'en';
+  StreamSubscription<Amplitude>? _ampSub;
+  final List<double> _levels = List.filled(36, 0.0, growable: true);
 
   @override
   void initState() {
@@ -39,6 +41,7 @@ class _VoiceRecorderSheetState extends State<VoiceRecorderSheet> {
   @override
   void dispose() {
     _timer?.cancel();
+    _ampSub?.cancel();
     _rec.dispose();
     _player.dispose();
     super.dispose();
@@ -57,6 +60,13 @@ class _VoiceRecorderSheetState extends State<VoiceRecorderSheet> {
     await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000, sampleRate: 22050, numChannels: 1), path: _path!);
     _elapsed = Duration.zero;
     _tick();
+    _ampSub?.cancel();
+    _ampSub = _rec.onAmplitudeChanged(const Duration(milliseconds: 90)).listen((a) {
+      if (!mounted || _st != _St.recording) return;
+      // dBFS (-60..0) -> 0..1
+      final v = ((a.current + 60) / 60).clamp(0.0, 1.0);
+      setState(() { _levels.removeAt(0); _levels.add(v); });
+    });
     setState(() => _st = _St.recording);
   }
 
@@ -91,7 +101,9 @@ class _VoiceRecorderSheetState extends State<VoiceRecorderSheet> {
       SegmentedButton<String>(segments: const [ButtonSegment(value: 'en', label: Text('English')), ButtonSegment(value: 'hi', label: Text('हिन्दी'))],
           selected: {_lang}, onSelectionChanged: _st == _St.ready ? (v) => setState(() => _lang = v.first) : null),
       const SizedBox(height: 18),
-      Text(_time, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: recording ? TsgColors.bad : null, fontFeatures: const [FontFeature.tabularFigures()])),
+      SizedBox(height: 64, width: double.infinity, child: CustomPaint(painter: _WavePainter(_levels, recording))),
+      const SizedBox(height: 10),
+      Text(_time, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: recording ? TsgColors.cyan : null, fontFeatures: const [FontFeature.tabularFigures()])),
       Text(switch (_st) { _St.ready => 'Tap the microphone to start', _St.recording => 'Recording…', _St.paused => 'Paused', _St.stopped => 'Listen back, then keep or re-record' },
           style: const TextStyle(color: TsgColors.muted)),
       const SizedBox(height: 18),
@@ -120,6 +132,26 @@ class _VoiceRecorderSheetState extends State<VoiceRecorderSheet> {
   }
 }
 
+class _WavePainter extends CustomPainter {
+  final List<double> levels;
+  final bool live;
+  _WavePainter(this.levels, this.live);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = levels.length;
+    final w = size.width / n;
+    final shader = const LinearGradient(colors: [TsgColors.brand, TsgColors.cyan, TsgColors.ai]).createShader(Offset.zero & size);
+    final p = Paint()..shader = shader..strokeCap = StrokeCap.round..strokeWidth = (w * .55).clamp(2, 6);
+    for (var i = 0; i < n; i++) {
+      final h = 4 + levels[i] * (size.height - 4) * (live ? 1 : .5);
+      final x = i * w + w / 2;
+      canvas.drawLine(Offset(x, size.height / 2 - h / 2), Offset(x, size.height / 2 + h / 2), p);
+    }
+  }
+  @override
+  bool shouldRepaint(_WavePainter old) => true;
+}
+
 class _RoundBtn extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -129,7 +161,7 @@ class _RoundBtn extends StatelessWidget {
   const _RoundBtn({required this.icon, required this.label, required this.onTap, this.big = false, this.color});
   @override
   Widget build(BuildContext context) => Column(children: [
-        Material(color: color ?? TsgColors.brand, shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap,
+        Material(color: color ?? TsgColors.brand, shape: const CircleBorder(), elevation: big ? 8 : 0, shadowColor: (color ?? TsgColors.brand).withValues(alpha: .6), child: InkWell(customBorder: const CircleBorder(), onTap: onTap,
             child: Padding(padding: EdgeInsets.all(big ? 24 : 16), child: Icon(icon, color: Colors.white, size: big ? 40 : 28)))),
         const SizedBox(height: 6), Text(label),
       ]);

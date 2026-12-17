@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../state/app_state.dart';
+import '../state/theme_controller.dart';
 import '../widgets/common.dart';
 import 'notifications_screen.dart';
 
@@ -22,10 +23,24 @@ class ProfileScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.map_outlined), title: Text(u['region_name'] ?? 'No region'), subtitle: const Text('Region')),
         ])),
         const SizedBox(height: 12),
+        Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Appearance', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode_outlined)),
+              ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode_outlined)),
+              ButtonSegment(value: ThemeMode.system, label: Text('Phone'), icon: Icon(Icons.phone_android)),
+            ],
+            selected: {context.watch<ThemeController>().mode},
+            onSelectionChanged: (v) => context.read<ThemeController>().set(v.first),
+          )),
+        ]))),
+        const SizedBox(height: 12),
         Card(child: ListTile(leading: const Icon(Icons.notifications_outlined), title: const Text('Notifications'), trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())))),
         const SizedBox(height: 12),
-        Card(child: ListTile(leading: const Icon(Icons.info_outline), title: const Text('App version'), subtitle: Text('${AppConfig.appVersion} · ${s.api.server}'))),
+        Card(child: ListTile(leading: const Icon(Icons.info_outline), title: const Text('App version'), subtitle: Text('${AppConfig.appVersion} (built ${AppConfig.buildDate}) · ${s.api.server}'))),
         const SizedBox(height: 24),
         OutlinedButton.icon(icon: const Icon(Icons.logout), label: const Text('Log out'), onPressed: () async {
           final pending = await s.db.auditsWithPendingWork();

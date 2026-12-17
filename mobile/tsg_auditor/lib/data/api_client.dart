@@ -37,7 +37,9 @@ class ApiClient {
   String get base => '$server/api/v1';
 
   Future<void> setServer(String? url) async {
-    final u = url?.trim().replaceAll(RegExp(r'/+$'), '');
+    var u = url?.trim().replaceAll(RegExp(r'/+$'), '');
+    if (u != null && u.isNotEmpty && !u.contains('://')) u = 'https://$u';
+    if (u != null && u.endsWith('/api/v1')) u = u.substring(0, u.length - 7);
     _serverOverride = (u == null || u.isEmpty) ? null : u;
     if (_serverOverride == null) {
       await _store.delete(key: 'server');
@@ -46,6 +48,17 @@ class ApiClient {
     }
   }
   bool get hasSession => _refresh != null;
+  bool get isEmulatorDefault => server.contains('10.0.2.2');
+
+  /// Quick reachability check of the configured server (used from the login screen).
+  Future<String?> checkServer() async {
+    try {
+      final r = await _http.get(Uri.parse('$server/health')).timeout(const Duration(seconds: 12));
+      return r.statusCode == 200 ? null : 'Server answered with status ${r.statusCode}';
+    } catch (e) {
+      return 'Cannot reach $server';
+    }
+  }
 
   Future<void> loadTokens() async {
     _access = await _store.read(key: 'access');

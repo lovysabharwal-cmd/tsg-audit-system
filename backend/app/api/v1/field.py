@@ -403,6 +403,9 @@ def download_media(media_id: uuid.UUID, db: DB, user: CurrentUser):
     if not m:
         raise HTTPException(404, "Not found")
     get_visible_audit(db, m.audit_id, user)
-    data = get_storage().get(m.storage_key)
+    try:
+        data = get_storage().get(m.storage_key)
+    except (FileNotFoundError, KeyError):
+        raise HTTPException(404, "The evidence file is missing from storage")
     return Response(data, media_type=m.mime_type, headers={"Cache-Control": "private, max-age=3600",
                                                           "X-Content-SHA256": m.sha256})

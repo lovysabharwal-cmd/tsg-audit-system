@@ -5,6 +5,8 @@ import '../services/sync_service.dart';
 import '../services/validation.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fx.dart';
+import 'evidence_screen.dart';
 import 'questionnaire_screen.dart';
 
 class SubmitScreen extends StatefulWidget {
@@ -31,15 +33,18 @@ class _SubmitScreenState extends State<SubmitScreen> {
     final emptySections = pkg.sections.where((sec) => sectionProgress(sec, s.answers, countEvidence(s.media)).$1 == 0).map((e) => e.title).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Review and submit')),
+      appBar: AppBar(title: const Text('Review and submit'), bottom: PreferredSize(preferredSize: const Size.fromHeight(64),
+          child: ExecutionSteps(_submitting ? AuditStep.submit : AuditStep.review))),
       body: ListView(padding: const EdgeInsets.all(14), children: [
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GlassCard(glow: problems.isEmpty ? TsgColors.good : null, padding: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(pkg.card['location_name'], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           Text(pkg.card['audit_code'], style: const TextStyle(color: TsgColors.muted)),
           const Divider(height: 24),
           _line(Icons.checklist, 'Questions answered', '$answered of ${pkg.allQuestions.length}'),
-          _line(Icons.photo_camera_outlined, 'Photos', '$photos'),
-          _line(Icons.mic_none, 'Voice recordings', '$recs'),
+          InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeNotifierProvider.value(value: s, child: const EvidenceScreen()))),
+              child: _line(Icons.photo_camera_outlined, 'Photos', '$photos  ›')),
+          InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeNotifierProvider.value(value: s, child: const EvidenceScreen(initialTab: 1)))),
+              child: _line(Icons.mic_none, 'Voice recordings', '$recs  ›')),
           _line(Icons.cloud_upload_outlined, 'Waiting to upload', notUploaded == 0 ? 'None' : '$notUploaded file(s)'),
         ]))),
         const SizedBox(height: 12),

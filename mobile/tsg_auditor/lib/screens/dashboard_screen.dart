@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fx.dart';
 import 'audit_detail_screen.dart';
 import 'profile_screen.dart';
 
@@ -26,7 +27,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final counts = Map<String, dynamic>.from(s.dashboard?['counts'] ?? {});
     // Local counts are always available, even offline.
     int c(List<String> st) => s.audits.where((a) => st.contains(a['status'])).length;
     final now = DateTime.now();
@@ -34,41 +34,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final list = s.audits.where((a) => f.$2.isEmpty || f.$2.contains(a['status'])).toList();
     final overdue = s.audits.where((a) => ['assigned', 'in_progress', 'returned'].contains(a['status']) && DateTime.parse(a['due_at']).isBefore(now)).length;
 
+    final today = DateTime(now.year, now.month, now.day);
+    bool isToday(String? d) {
+      if (d == null) return false;
+      final x = DateTime.parse(d);
+      return x.year == today.year && x.month == today.month && x.day == today.day;
+    }
+    final open = s.audits.where((a) => ['assigned', 'in_progress', 'returned'].contains(a['status'])).toList();
+    final todays = open.where((a) => isToday(a['scheduled_date'])).toList();
+    final deadlines = [...open]..sort((a, b) => a['due_at'].compareTo(b['due_at']));
+    final hour = now.hour;
+    final greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    final first = (s.user?['full_name'] ?? '').toString().split(' ').first;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('My audits', style: TextStyle(fontWeight: FontWeight.w700)),
-          Text('${s.user?['full_name'] ?? ''} · ${s.user?['user_code'] ?? ''}', style: const TextStyle(fontSize: 12, color: Colors.white70)),
-        ]),
-        actions: [
-          IconButton(icon: const Icon(Icons.person_outline), tooltip: 'Profile',
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
-        ],
-      ),
-      body: Column(children: [
+      body: GlowBackground(child: SafeArea(bottom: false, child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 8, 6),
+          child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$greet${first.isEmpty ? '' : ', $first'}', style: const TextStyle(fontSize: 13, color: TsgColors.muted)),
+              const SizedBox(height: 2),
+              const GradientText('My audits', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.5)),
+            ])),
+            IconButton.filledTonal(icon: const Icon(Icons.person_outline), tooltip: 'Profile',
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
+          ]),
+        ),
         const SyncBanner(),
         Expanded(
           child: RefreshIndicator(
             onRefresh: s.refresh,
-            child: ListView(padding: const EdgeInsets.all(14), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 24), children: [
               if (s.error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(s.error!, style: const TextStyle(color: TsgColors.warn))),
               GridView.count(
                 crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.35,
+                mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.0,
                 children: [
-                  _Stat('Assigned', s.audits.length, TsgColors.brand),
-                  _Stat('Pending', c(['assigned']), TsgColors.muted),
-                  _Stat('In progress', c(['in_progress']), TsgColors.info),
-                  _Stat('Submitted', c(['submitted', 'under_review']), TsgColors.warn),
-                  _Stat('Completed', c(['approved']), TsgColors.good),
-                  _Stat('Returned / rejected', c(['returned', 'rejected']), TsgColors.bad),
+                  MetricTile('Assigned', s.audits.length, Icons.assignment_outlined, TsgColors.brand, selected: _filter == 'all', onTap: () => setState(() => _filter = 'all')),
+                  MetricTile('To do', open.length, Icons.pending_actions, TsgColors.cyan, selected: _filter == 'open', onTap: () => setState(() => _filter = 'open')),
+                  MetricTile('In progress', c(['in_progress']), Icons.play_circle_outline, TsgColors.info),
+                  MetricTile('Submitted', c(['submitted', 'under_review']), Icons.cloud_done_outlined, TsgColors.warn, selected: _filter == 'submitted', onTap: () => setState(() => _filter = 'submitted')),
+                  MetricTile('Completed', c(['approved']), Icons.verified_outlined, TsgColors.good, selected: _filter == 'approved', onTap: () => setState(() => _filter = 'approved')),
+                  MetricTile('Returned', c(['returned', 'rejected']), Icons.undo, TsgColors.bad, selected: _filter == 'rejected', onTap: () => setState(() => _filter = 'rejected')),
                 ],
               ),
-              if (overdue > 0) Padding(padding: const EdgeInsets.only(top: 10),
-                  child: Card(color: TsgColors.bad.withValues(alpha: .08), child: ListTile(leading: const Icon(Icons.alarm, color: TsgColors.bad),
-                      title: Text('$overdue audit(s) past the deadline', style: const TextStyle(color: TsgColors.bad, fontWeight: FontWeight.w600))))),
-              if (counts['unread'] != null) const SizedBox.shrink(),
-              const SizedBox(height: 14),
+              if (overdue > 0) Padding(padding: const EdgeInsets.only(top: 12),
+                  child: GlassCard(glow: TsgColors.bad, padding: const EdgeInsets.all(12), child: Row(children: [
+                    const Icon(Icons.alarm, color: TsgColors.bad), const SizedBox(width: 10),
+                    Expanded(child: Text('$overdue audit(s) past the deadline', style: const TextStyle(color: TsgColors.bad, fontWeight: FontWeight.w700))),
+                  ]))),
+              const _Section("Today's schedule", Icons.today_outlined),
+              if (todays.isEmpty) const _Empty('Nothing scheduled for today')
+              else for (final a in todays) _Mini(a),
+              const _Section('Upcoming deadlines', Icons.alarm),
+              if (deadlines.isEmpty) const _Empty('No open audits')
+              else for (final a in deadlines.take(3)) _Mini(a, showDue: true),
+              const _Section('All my audits', Icons.view_list_outlined),
               SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
                 for (final e in _filters.entries)
                   Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(e.value.$1), selected: _filter == e.key,
@@ -76,27 +98,73 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ])),
               const SizedBox(height: 10),
               if (s.loading && s.audits.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-              if (!s.loading && list.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('No audits here'))),
-              for (final a in list) _AuditCard(a),
+              if (!s.loading && list.isEmpty) const _Empty('No audits here'),
+              for (final (i, a) in list.indexed) _Appear(index: i, child: _AuditCard(a)),
             ]),
           ),
         ),
-      ]),
+      ]))),
     );
   }
 }
 
-class _Stat extends StatelessWidget {
-  final String label;
-  final int value;
-  final Color color;
-  const _Stat(this.label, this.value, this.color);
+class _Section extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  const _Section(this.title, this.icon);
   @override
-  Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: TsgColors.muted), maxLines: 2),
-        Text('$value', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
-      ])));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(2, 22, 2, 10), child: Row(children: [
+        Icon(icon, size: 18, color: TsgColors.cyan), const SizedBox(width: 8),
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      ]));
+}
+
+class _Empty extends StatelessWidget {
+  final String text;
+  const _Empty(this.text);
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Center(child: Text(text, style: const TextStyle(color: TsgColors.muted))));
+}
+
+class _Mini extends StatelessWidget {
+  final Map<String, dynamic> a;
+  final bool showDue;
+  const _Mini(this.a, {this.showDue = false});
+  @override
+  Widget build(BuildContext context) {
+    final due = DateTime.parse(a['due_at']).toLocal();
+    final left = due.difference(DateTime.now());
+    final overdue = left.isNegative;
+    final dueText = overdue ? 'Overdue' : left.inHours < 24 ? 'Due in ${left.inHours} h' : 'Due in ${left.inDays} d';
+    final color = overdue ? TsgColors.bad : left.inHours < 24 ? TsgColors.warn : TsgColors.muted;
+    return Padding(padding: const EdgeInsets.only(bottom: 8), child: GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AuditDetailScreen(auditId: a['id']))),
+      child: Row(children: [
+        Container(width: 4, height: 38, decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: statusColor(a['status']))),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(a['location_name'], style: const TextStyle(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text('${a['client_name']} · ${a['city'] ?? ''}', style: const TextStyle(fontSize: 12, color: TsgColors.muted), maxLines: 1),
+        ])),
+        if (showDue) Text(dueText, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12))
+        else StatusChip(a['status'], pending: a['_submit_pending'] == true),
+      ]),
+    ));
+  }
+}
+
+/// Staggered slide-and-fade for list items.
+class _Appear extends StatelessWidget {
+  final int index;
+  final Widget child;
+  const _Appear({required this.index, required this.child});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1), duration: Duration(milliseconds: 300 + 60 * (index.clamp(0, 8))), curve: Curves.easeOutCubic,
+        builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 16 * (1 - v)), child: c)),
+        child: child);
 }
 
 class _AuditCard extends StatelessWidget {
@@ -109,9 +177,8 @@ class _AuditCard extends StatelessWidget {
     final overdue = open && due.isBefore(DateTime.now());
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+      child: GlassCard(
+          padding: EdgeInsets.zero,
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AuditDetailScreen(auditId: a['id']))),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -135,7 +202,6 @@ class _AuditCard extends StatelessWidget {
                     Text('Available offline', style: TextStyle(fontSize: 12, color: TsgColors.good))])),
             ]),
           ),
-        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/api_client.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/fx.dart';
 import '../widgets/common.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -15,7 +16,8 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _id = TextEditingController();
   final _pw = TextEditingController();
-  bool _busy = false, _hide = true;
+  bool _busy = false, _hide = true, _checking = false;
+  bool? _serverOk;
   String? _error;
 
   Future<void> _login() async {
@@ -34,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final c = TextEditingController(text: ApiClient.instance.server);
     final v = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Server address'),
-      content: TextField(controller: c, keyboardType: TextInputType.url, decoration: const InputDecoration(hintText: 'https://api.example.com')),
+      content: TextField(controller: c, keyboardType: TextInputType.url, decoration: const InputDecoration(hintText: 'https://xxxx.trycloudflare.com')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Reset to default')),
         FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Save')),
@@ -42,26 +44,34 @@ class _LoginScreenState extends State<LoginScreen> {
     ));
     if (v == null) return;
     await ApiClient.instance.setServer(v);
-    setState(() {});
+    setState(() => _checking = true);
+    final err = await ApiClient.instance.checkServer();
+    if (!mounted) return;
+    setState(() { _checking = false; _serverOk = err == null; });
+    if (err == null) { showInfo(context, 'Connected to the server'); } else { showError(context, err); }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TsgColors.brandDark,
-      body: SafeArea(
+      body: GlowBackground(child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(children: [
-              Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(color: TsgColors.accent, borderRadius: BorderRadius.circular(12)),
-                  child: const Text('TSG', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: TsgColors.brandDark))),
-              const SizedBox(height: 14),
-              const Text('TSG Auditor', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
-              const Text('Total Solutions Group', style: TextStyle(color: Colors.white70)),
+              const TsgLogo(size: 64),
+              const SizedBox(height: 18),
+              const GradientText('TSG Auditor', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -.5)),
+              const SizedBox(height: 4),
+              const Text('Smart field audits · Total Solutions Group', style: TextStyle(color: TsgColors.muted)),
               const SizedBox(height: 28),
-              Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (ApiClient.instance.isEmulatorDefault) Padding(padding: const EdgeInsets.only(bottom: 14), child: GlassCard(glow: TsgColors.warn, onTap: _editServer,
+                  child: const Row(children: [
+                    Icon(Icons.dns_outlined, color: TsgColors.warn), SizedBox(width: 12),
+                    Expanded(child: Text('First, set the server address that TSG gave you (it starts with https://).', style: TextStyle(fontWeight: FontWeight.w600))),
+                    Icon(Icons.chevron_right),
+                  ]))),
+              GlassCard(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12),
                     child: Text(_error!, style: const TextStyle(color: TsgColors.bad))),
                 TextField(controller: _id, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.username],
@@ -73,13 +83,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 18),
                 FilledButton(onPressed: _busy ? null : _login, child: _busy ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Log in')),
                 TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordScreen())), child: const Text('Forgot password?')),
-                TextButton.icon(icon: const Icon(Icons.dns_outlined, size: 18), label: Text('Server: ${ApiClient.instance.server}', overflow: TextOverflow.ellipsis),
+                TextButton.icon(
+                    icon: _checking ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(_serverOk == null ? Icons.dns_outlined : _serverOk! ? Icons.cloud_done_outlined : Icons.cloud_off, size: 18,
+                            color: _serverOk == null ? TsgColors.muted : _serverOk! ? TsgColors.good : TsgColors.bad),
+                    label: Text('Server: ${ApiClient.instance.server}', overflow: TextOverflow.ellipsis),
                     style: TextButton.styleFrom(foregroundColor: TsgColors.muted), onPressed: _editServer),
-              ]))),
+              ])),
             ]),
           ),
         ),
-      ),
+      )),
     );
   }
 }

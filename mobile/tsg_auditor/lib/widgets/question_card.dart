@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../config.dart';
+import '../screens/camera_screen.dart';
 import '../data/models.dart';
 import '../services/location_service.dart';
 import '../services/validation.dart';
@@ -60,10 +61,33 @@ class _QuestionCardState extends State<QuestionCard> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Maximum $max photos for this question')));
       return;
     }
-    final x = await ImagePicker().pickImage(source: src, maxWidth: AppConfig.maxPhotoDimension.toDouble(),
-        maxHeight: AppConfig.maxPhotoDimension.toDouble(), imageQuality: AppConfig.photoQuality, requestFullMetadata: true);
-    if (x == null || !mounted) return;
-    final fixFuture = LocationService.current();
+    String? path;
+    Future<GpsFix> fixFuture;
+    var source = src == ImageSource.camera ? 'camera' : 'gallery';
+    if (src == ImageSource.camera) {
+      final r = await Navigator.push<Object?>(context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => CameraScreen(hint: q.text)));
+      if (!mounted) return;
+      if (r is CapturedPhoto) {
+        path = r.path;
+        fixFuture = r.fix != null ? Future.value(r.fix!) : LocationService.current();
+      } else if (r == 'system') {
+        final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: AppConfig.maxPhotoDimension.toDouble(),
+            maxHeight: AppConfig.maxPhotoDimension.toDouble(), imageQuality: AppConfig.photoQuality, requestFullMetadata: true);
+        if (x == null || !mounted) return;
+        path = x.path;
+        fixFuture = LocationService.current();
+      } else {
+        return;
+      }
+    } else {
+      final x = await ImagePicker().pickImage(source: src, maxWidth: AppConfig.maxPhotoDimension.toDouble(),
+          maxHeight: AppConfig.maxPhotoDimension.toDouble(), imageQuality: AppConfig.photoQuality, requestFullMetadata: true);
+      if (x == null || !mounted) return;
+      path = x.path;
+      fixFuture = LocationService.current();
+      source = 'gallery';
+    }
+    final x = XFile(path);
     final remarks = await showDialog<String>(context: context, barrierDismissible: false, builder: (c) {
       final ctl = TextEditingController();
       return AlertDialog(
@@ -84,7 +108,7 @@ class _QuestionCardState extends State<QuestionCard> {
     try {
       final lower = x.path.toLowerCase();
       final mime = lower.endsWith('.png') ? 'image/png' : lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
-      await widget.onAddEvidence(kind: 'photo', file: File(x.path), mime: mime, source: src == ImageSource.camera ? 'camera' : 'gallery',
+      await widget.onAddEvidence(kind: 'photo', file: File(x.path), mime: mime, source: source,
           remarks: remarks.isEmpty ? null : remarks, fix: await fixFuture);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -223,16 +247,20 @@ class _BigChoice extends StatelessWidget {
   final VoidCallback? onTap;
   const _BigChoice({required this.label, required this.selected, required this.color, this.onTap, this.check = false});
   @override
-  Widget build(BuildContext context) => Material(
-        color: selected ? color : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: selected ? color : const Color(0xFFD5DAE4), width: 1.5)),
-        child: InkWell(borderRadius: BorderRadius.circular(10), onTap: onTap, child: Container(
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 220), curve: Curves.easeOut,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),
+            boxShadow: selected ? [BoxShadow(color: color.withValues(alpha: .45), blurRadius: 16, spreadRadius: -4)] : null),
+        child: Material(
+        color: selected ? color : Theme.of(context).colorScheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? color : context.borderColor, width: 1.5)),
+        child: InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: Container(
           constraints: const BoxConstraints(minHeight: 52), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             if (check) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(selected ? Icons.check_box : Icons.check_box_outline_blank, color: selected ? Colors.white : TsgColors.muted)),
-            Flexible(child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: selected ? Colors.white : const Color(0xFF1A2233)))),
+            Flexible(child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: selected ? Colors.white : context.textColor))),
           ]),
-        )),
+        ))),
       );
 }
 
@@ -244,7 +272,7 @@ class _Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final local = m.path.isNotEmpty && File(m.path).existsSync();
     return Stack(children: [
-      ClipRRect(borderRadius: BorderRadius.circular(8), child: Container(width: 110, height: 110, color: const Color(0xFFE6EAF2),
+      ClipRRect(borderRadius: BorderRadius.circular(8), child: Container(width: 110, height: 110, color: context.surface2,
           child: local ? GestureDetector(onTap: () => showDialog(context: context, builder: (_) => Dialog(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Image.file(File(m.path)), if (m.remarks != null) Padding(padding: const EdgeInsets.all(10), child: Text(m.remarks!))]))),
               child: Image.file(File(m.path), fit: BoxFit.cover, cacheWidth: 300))

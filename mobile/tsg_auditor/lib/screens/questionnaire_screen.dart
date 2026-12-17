@@ -8,7 +8,9 @@ import '../services/validation.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fx.dart';
 import '../widgets/question_card.dart';
+import 'evidence_screen.dart';
 import 'submit_screen.dart';
 
 /// Loads the audit from the local database and keeps answers/evidence in memory for fast UI,
@@ -96,25 +98,42 @@ class _SectionList extends StatelessWidget {
       total += t;
     }
     return Scaffold(
-      appBar: AppBar(title: Text(pkg.card['location_name'] ?? 'Audit'), bottom: PreferredSize(preferredSize: const Size.fromHeight(6),
-          child: LinearProgressIndicator(value: total == 0 ? 0 : done / total, backgroundColor: Colors.white24, color: TsgColors.accent, minHeight: 6))),
+      appBar: AppBar(title: Text(pkg.card['location_name'] ?? 'Audit'), bottom: PreferredSize(preferredSize: const Size.fromHeight(64),
+          child: ExecutionSteps(s.editable ? AuditStep.questions : AuditStep.submit))),
       body: Column(children: [
         const SyncBanner(),
         if (!s.editable) Container(width: double.infinity, color: TsgColors.warn.withValues(alpha: .1), padding: const EdgeInsets.all(12),
             child: const Text('This audit has been submitted and is read-only.', style: TextStyle(color: TsgColors.warn, fontWeight: FontWeight.w600))),
         Expanded(child: ListView(padding: const EdgeInsets.all(14), children: [
-          Text('$done of $total questions answered', style: const TextStyle(color: TsgColors.muted, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 10),
+          GlassCard(glow: TsgColors.cyan, child: Row(children: [
+            _ProgressRing(total == 0 ? 0 : done / total),
+            const SizedBox(width: 16),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$done of $total answered', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('${pkg.sections.length} sections · saved on this phone as you go', style: const TextStyle(color: TsgColors.muted, fontSize: 12.5)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, children: [
+                ActionChip(avatar: const Icon(Icons.photo_library_outlined, size: 16), label: Text('${s.media.where((m) => m.kind == 'photo' && !m.deleted).length} photos'),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeNotifierProvider.value(value: s, child: const EvidenceScreen())))),
+                ActionChip(avatar: const Icon(Icons.graphic_eq, size: 16), label: Text('${s.media.where((m) => m.kind == 'audio' && !m.deleted).length} voice'),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeNotifierProvider.value(value: s, child: const EvidenceScreen(initialTab: 1))))),
+              ]),
+            ])),
+          ])),
+          const SizedBox(height: 14),
           for (final (i, sec) in pkg.sections.indexed) () {
             final (d, t) = sectionProgress(sec, s.answers, ev);
             final complete = d == t;
-            return Padding(padding: const EdgeInsets.only(bottom: 10), child: Card(child: ListTile(
+            return Padding(padding: const EdgeInsets.only(bottom: 10), child: GlassCard(padding: EdgeInsets.zero, glow: complete ? TsgColors.good : null, child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              leading: CircleAvatar(backgroundColor: complete ? TsgColors.good : TsgColors.brand.withValues(alpha: .1),
-                  child: complete ? const Icon(Icons.check, color: Colors.white) : Text('${i + 1}', style: const TextStyle(color: TsgColors.brand, fontWeight: FontWeight.w700))),
+              leading: CircleAvatar(backgroundColor: complete ? TsgColors.good : TsgColors.brand.withValues(alpha: .18),
+                  child: complete ? const Icon(Icons.check, color: Colors.white) : Text('${i + 1}', style: const TextStyle(color: TsgColors.cyan, fontWeight: FontWeight.w700))),
               title: Text(sec.title, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Padding(padding: const EdgeInsets.only(top: 6), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                LinearProgressIndicator(value: t == 0 ? 0 : d / t, minHeight: 5, borderRadius: BorderRadius.circular(3)),
+                TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: t == 0 ? 0 : d / t), duration: const Duration(milliseconds: 600), curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 5, borderRadius: BorderRadius.circular(3), color: complete ? TsgColors.good : TsgColors.cyan,
+                        backgroundColor: context.surface2)),
                 const SizedBox(height: 4), Text('$d / $t answered'),
               ])),
               trailing: const Icon(Icons.chevron_right),
@@ -152,7 +171,7 @@ class _SectionPagerState extends State<_SectionPager> {
     return Scaffold(
       appBar: AppBar(title: Text(sec.title), bottom: PreferredSize(preferredSize: const Size.fromHeight(24), child: Padding(
           padding: const EdgeInsets.only(bottom: 8), child: Text(_page < sec.questions.length ? 'Question ${_page + 1} of ${sec.questions.length}' : 'Section observations',
-              style: const TextStyle(color: Colors.white70))))),
+              style: const TextStyle(color: TsgColors.muted))))),
       body: PageView.builder(
         controller: _ctl,
         itemCount: pages,
@@ -208,4 +227,20 @@ Route<void> questionRoute(AuditSession s, String questionId) {
     }
   }
   return MaterialPageRoute(builder: (_) => const SizedBox.shrink());
+}
+
+class _ProgressRing extends StatelessWidget {
+  final double value;
+  const _ProgressRing(this.value);
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: value), duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic,
+        builder: (_, v, __) => SizedBox(width: 74, height: 74, child: Stack(alignment: Alignment.center, children: [
+          SizedBox.expand(child: CircularProgressIndicator(value: 1, strokeWidth: 7, color: context.surface2)),
+          SizedBox.expand(child: ShaderMask(
+              shaderCallback: (r) => const SweepGradient(colors: [TsgColors.brand, TsgColors.cyan, TsgColors.brand]).createShader(r),
+              child: CircularProgressIndicator(value: v, strokeWidth: 7, strokeCap: StrokeCap.round, color: Colors.white))),
+          Text('${(v * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        ])),
+      );
 }

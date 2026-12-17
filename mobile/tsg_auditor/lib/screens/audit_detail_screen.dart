@@ -9,6 +9,7 @@ import '../services/location_service.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fx.dart';
 import 'questionnaire_screen.dart';
 
 class AuditDetailScreen extends StatefulWidget {
@@ -21,8 +22,28 @@ class AuditDetailScreen extends StatefulWidget {
 class _AuditDetailScreenState extends State<AuditDetailScreen> {
   AuditPackage? _pkg;
   String _status = 'assigned';
-  bool _loading = true, _starting = false;
+  bool _loading = true, _starting = false, _locating = false;
   String? _error;
+  GpsFix? _fix;
+
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    final f = await LocationService.current();
+    if (mounted) setState(() { _fix = f; _locating = false; });
+  }
+
+  double? get _distance {
+    final loc = _pkg?.location;
+    if (loc == null || loc['latitude'] == null || _fix?.ok != true) return null;
+    return LocationService.distanceM(_fix!.latitude!, _fix!.longitude!, (loc['latitude'] as num).toDouble(), (loc['longitude'] as num).toDouble());
+  }
+
+  bool? get _inside {
+    final d = _distance;
+    if (d == null) return null;
+    final radius = ((_pkg!.location['geofence_radius_m'] as num?) ?? 200).toDouble();
+    return d <= radius + (_fix!.accuracy ?? 0).clamp(0, 100);
+  }
 
   @override
   void initState() {
@@ -44,6 +65,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
     final row = await s.db.auditRow(widget.auditId);
     if (!mounted) return;
     setState(() { _pkg = pkg; _status = (row?['status'] as String?) ?? 'assigned'; _loading = false; });
+    if (_status == 'assigned' && pkg != null && _fix == null) _locate();
   }
 
   Future<void> _start() async {
@@ -112,8 +134,10 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
     final qCount = pkg.allQuestions.length;
     final editable = ['in_progress', 'returned'].contains(_status);
 
+    final step = _status == 'assigned' ? (_inside == true ? AuditStep.location : AuditStep.info)
+        : editable ? AuditStep.questions : AuditStep.submit;
     return Scaffold(
-      appBar: AppBar(title: Text(a['audit_code'])),
+      appBar: AppBar(title: Text(a['audit_code']), bottom: PreferredSize(preferredSize: const Size.fromHeight(64), child: ExecutionSteps(step))),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         Row(children: [Expanded(child: Text(loc['name'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))), StatusChip(_status)]),
         Text('${pkg.client['name']}${a['brand_name'] != null ? ' · ${a['brand_name']}' : ''}', style: const TextStyle(color: TsgColors.muted)),
@@ -130,11 +154,33 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
               TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.tsg.auditor'),
               CircleLayer(circles: [CircleMarker(point: LatLng((loc['latitude'] as num).toDouble(), (loc['longitude'] as num).toDouble()),
                   radius: ((loc['geofence_radius_m'] as num?) ?? 200).toDouble(), useRadiusInMeter: true,
-                  color: TsgColors.brand.withValues(alpha: .12), borderColor: TsgColors.brand, borderStrokeWidth: 1.5)]),
+                  color: TsgColors.cyan.withValues(alpha: .14), borderColor: TsgColors.cyan, borderStrokeWidth: 1.5)]),
               MarkerLayer(markers: [Marker(point: LatLng((loc['latitude'] as num).toDouble(), (loc['longitude'] as num).toDouble()),
-                  child: const Icon(Icons.location_on, color: TsgColors.bad, size: 36))]),
+                  child: const Icon(Icons.location_on, color: TsgColors.bad, size: 36)),
+                if (_fix?.ok == true) Marker(point: LatLng(_fix!.latitude!, _fix!.longitude!), width: 22, height: 22,
+                    child: Container(decoration: BoxDecoration(shape: BoxShape.circle, color: TsgColors.cyan, border: Border.all(color: Colors.white, width: 3),
+                        boxShadow: [BoxShadow(color: TsgColors.cyan.withValues(alpha: .6), blurRadius: 10)]))),
+              ]),
             ],
           ))),
+        ],
+        if (_status == 'assigned') ...[
+          const SizedBox(height: 12),
+          GlassCard(glow: _inside == true ? TsgColors.good : _inside == false ? TsgColors.warn : null, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.my_location, color: TsgColors.cyan, size: 20), const SizedBox(width: 8),
+              const Expanded(child: Text('Location verification', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+              GpsBadge(accuracy: _fix?.accuracy, searching: _locating),
+            ]),
+            const SizedBox(height: 10),
+            Text(_locating ? 'Getting your position…'
+                : _fix?.ok != true ? (_fix?.error ?? 'Location not checked yet')
+                : !hasGps ? 'This store has no saved coordinates, so any location is accepted.'
+                : _inside == true ? 'You are at the store (about ${_distance!.round()} m away). Ready to start.'
+                : 'You are about ${_distance!.round()} m from the store; allowed ${((loc['geofence_radius_m'] as num?) ?? 200).round()} m.',
+                style: TextStyle(color: _inside == true ? TsgColors.good : _inside == false ? TsgColors.warn : TsgColors.muted, fontWeight: FontWeight.w600)),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _locating ? null : _locate, icon: const Icon(Icons.refresh, size: 18), label: const Text('Check again'))),
+          ])),
         ],
         const SizedBox(height: 12),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
